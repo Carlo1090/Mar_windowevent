@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cyber Cultivation System</title>
+<style>
+/* ================= General ================= */
+body, html {
+  margin:0; padding:0;
+  font-family: 'Orbitron', sans-serif;
+  background: radial-gradient(circle at top, #0b0c10, #1f2833);
+  color:#c5c6c7;
+  overflow-x:hidden;
+}
+
+/* ================= Loading ================= */
+#loading-overlay {
+  position:fixed; top:0; left:0; width:100%; height:100%;
+  background:#0b0c10;
+  display:flex; justify-content:center; align-items:center;
+  color:#00ffea;
+  font-size:2rem;
+  z-index:9999;
+  transition: opacity 1s ease;
+}
+
+/* ================= HUD ================= */
+#hud {
+  position:fixed; top:10px; right:10px;
+  background: rgba(15,15,30,0.8);
+  padding: 15px; border-radius:10px;
+  color:#00ffea; font-size:0.9rem;
+  z-index:1000; display:flex; flex-direction:column; gap:10px;
+}
+.bar-container { display:flex; flex-direction:column; }
+.bar-container span { font-size:0.8rem; }
+.bar {
+  width:150px; height:8px; background:#111; border-radius:4px; margin-top:2px; position:relative; overflow:hidden;
+}
+.bar::after {
+  content:'';
+  position:absolute; left:0; top:0; height:100%;
+  width:100%; background: linear-gradient(90deg,#00ffea,#ff00ff);
+  transition: width 0.3s ease;
+}
+
+/* ================= Progress ================= */
+#progress-container {
+  position:fixed; top:0; left:0; width:100%; height:6px; background: rgba(255,255,255,0.1); z-index:999;
+}
+#progress-bar { width:0%; height:100%; background:#00ffea; transition: width 0.2s; }
+
+/* ================= Sections ================= */
+.section {
+  min-height:100vh;
+  padding:50px;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  background: rgba(15,15,30,0.5);
+  margin:20px 0;
+  border-radius: 15px;
+  box-shadow:0 0 20px #00ffea;
+  opacity:0.3; transform: translateY(50px);
+  transition: all 1s ease, box-shadow 0.5s;
+  position:relative;
+}
+.section.unlocked {
+  opacity:1; transform:translateY(0);
+  box-shadow:0 0 40px #ff00ff,0 0 20px #00ffea;
+}
+
+/* ================= System Panel ================= */
+.system-panel {
+  display:grid;
+  grid-template-columns: repeat(auto-fit,minmax(150px,1fr));
+  gap:15px;
+  background: rgba(0,0,0,0.6);
+  padding:20px;
+  border-radius:10px;
+  box-shadow:0 0 15px #00ffea inset;
+  margin-top:20px;
+  width:80%;
+}
+.panel-item {
+  background: rgba(10,10,20,0.8);
+  border: 1px solid #00ffea;
+  border-radius:8px;
+  padding:15px;
+  text-align:center;
+  box-shadow:0 0 10px #00ffea;
+  transition: all 0.3s;
+}
+.panel-item:hover {
+  box-shadow:0 0 20px #ff00ff,0 0 10px #00ffea;
+}
+
+/* ================= Skill Slots ================= */
+.skills {
+  display:flex; gap:10px; margin-top:15px; justify-content:center;
+}
+.skill {
+  width:50px; height:50px;
+  background:#111;
+  border:2px solid #00ffea;
+  border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  color:#00ffea; font-weight:bold;
+  cursor:pointer;
+  transition: all 0.3s;
+}
+.skill:hover { background:#00ffea; color:#111; transform:scale(1.2); }
+
+/* ================= Boss Warning ================= */
+#boss-warning {
+  position: fixed; top:50px; left:50%;
+  transform: translateX(-50%);
+  background: #ff0000;
+  color:#fff; padding:10px 20px;
+  border-radius:5px; font-weight:bold;
+  display:none; z-index:1000;
+  animation: blink 1s infinite;
+}
+@keyframes blink { 0%,100%{opacity:1;} 50%{opacity:0;} }
+
+/* ================= Boss Panel ================= */
+.boss-panel {
+  background: rgba(50,0,0,0.7);
+  border: 2px solid red;
+  padding:20px; border-radius:15px;
+  box-shadow:0 0 50px red inset;
+  width:80%; margin-top:30px;
+}
+.boss-stats { display:flex; gap:15px; justify-content:center; }
+.boss-bar { width:150px; height:10px; background:#111; border-radius:5px; position:relative; overflow:hidden; }
+.boss-bar::after { content:''; position:absolute; left:0; top:0; height:100%; width:100%; background: linear-gradient(90deg, #ff0000,#ff8800); }
+
+/* ================= Responsive ================= */
+@media (max-width:768px){
+  .section { padding:30px; }
+  .bar { width:100px; }
+  .system-panel { width:95%; }
+}
+</style>
+</head>
+<body>
+
+<!-- ================= Loading Overlay ================= -->
+<div id="loading-overlay"><p>Initializing Cyber Cultivation System...</p></div>
+
+<!-- ================= HUD ================= -->
+<div id="hud">
+  <div id="window-size"></div>
+  <div id="device-label"></div>
+  <div class="bar-container">
+    <span>HP</span>
+    <div class="bar" id="hp-bar"></div>
+  </div>
+  <div class="bar-container">
+    <span>Energy</span>
+    <div class="bar" id="energy-bar"></div>
+  </div>
+</div>
+
+<!-- ================= Scroll Progress ================= -->
+<div id="progress-container"><div id="progress-bar"></div></div>
+
+<!-- ================= Levels ================= -->
+<section id="hero" class="section locked">
+  <h1>Start Quest</h1>
+  <p>Activate your cyber cultivation core!</p>
+  <div class="system-panel">
+    <div class="panel-item">Level: 1</div>
+    <div class="panel-item">XP: 0/100</div>
+    <div class="panel-item">Energy: 100%</div>
+    <div class="panel-item">Skills: None</div>
+  </div>
+</section>
+
+<section class="section locked" id="level1">
+  <h2>Level 1: Neon Forest</h2>
+  <p>Augment your skills and gain your first XP.</p>
+  <div class="system-panel">
+    <div class="panel-item">Level: 2</div>
+    <div class="panel-item">XP: 20/100</div>
+    <div class="panel-item">Energy: 90%</div>
+    <div class="panel-item">Skills: Hack</div>
+  </div>
+  <div class="skills">
+    <div class="skill">A</div>
+    <div class="skill">B</div>
+    <div class="skill">C</div>
+  </div>
+</section>
+
+<section class="section locked" id="level2">
+  <h2>Level 2: Quantum Mountain</h2>
+  <p>Face virtual opponents and learn new techniques.</p>
+  <div class="system-panel">
+    <div class="panel-item">Level: 3</div>
+    <div class="panel-item">XP: 50/150</div>
+    <div class="panel-item">Energy: 80%</div>
+    <div class="panel-item">Skills: Hack, Shield</div>
+  </div>
+  <div class="skills">
+    <div class="skill">X</div>
+    <div class="skill">Y</div>
+    <div class="skill">Z</div>
+  </div>
+</section>
+
+<section class="section locked" id="level3">
+  <h2>Level 3: Cyber Cave</h2>
+  <p>Unlock hidden abilities in the data streams.</p>
+  <div class="system-panel">
+    <div class="panel-item">Level: 4</div>
+    <div class="panel-item">XP: 90/200</div>
+    <div class="panel-item">Energy: 70%</div>
+    <div class="panel-item">Skills: Hack, Shield, Boost</div>
+  </div>
+  <div class="skills">
+    <div class="skill">Q</div>
+    <div class="skill">W</div>
+    <div class="skill">E</div>
+  </div>
+</section>
+
+<section class="section locked" id="boss">
+  <h2>Boss: The Dark Synth Cultivator</h2>
+  <p>Prepare your ultimate cyber skills!</p>
+  <div class="boss-panel">
+    <div class="boss-stats">
+      <div class="boss-bar" style="width:100%"></div>
+      <div class="boss-bar" style="width:80%"></div>
+      <div class="boss-bar" style="width:60%"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= Boss Warning ================= -->
+<div id="boss-warning">⚠️ Dark Synth Incoming!</div>
+
+<script>
+// ================= Throttle helper =================
+function throttle(func, limit){
+  let lastFunc; let lastRan;
+  return function(){
+    const context=this, args=arguments;
+    if(!lastRan){ func.apply(context,args); lastRan=Date.now(); }
+    else{
+      clearTimeout(lastFunc);
+      lastFunc=setTimeout(function(){
+        if((Date.now()-lastRan)>=limit){
+          func.apply(context,args); lastRan=Date.now();
+        }
+      }, limit-(Date.now()-lastRan));
+    }
+  }
+}
+
+// ================= Loading =================
+window.addEventListener("load", ()=>{
+  const overlay=document.getElementById("loading-overlay");
+  overlay.style.opacity=0;
+  setTimeout(()=> overlay.style.display="none",1000);
+});
+
+// ================= HUD =================
+function updateHUD(){
+  const width=window.innerWidth, height=window.innerHeight;
+  document.getElementById("window-size").textContent=`${width} x ${height}`;
+  const device=(width<=480)?"Mobile":(width<=1024)?"Tablet":"Desktop";
+  document.getElementById("device-label").textContent=device;
+
+  // Simulated HP/Energy based on scroll
+  const hpPercent=Math.max(0,100-(window.scrollY/10));
+  const energyPercent=Math.min(100,(window.scrollY/5));
+  document.getElementById("hp-bar").style.width=hpPercent+"%";
+  document.getElementById("energy-bar").style.width=energyPercent+"%";
+}
+window.addEventListener("resize", throttle(updateHUD,200));
+updateHUD();
+
+// ================= Scroll progress & unlocks =================
+function updateScroll(){
+  const scrollTop=window.scrollY;
+  const docHeight=document.body.scrollHeight-window.innerHeight;
+  const scrollPercent=(scrollTop/docHeight)*100;
+
+  // Update progress bar
+  document.getElementById("progress-bar").style.width=scrollPercent+"%";
+
+  // Unlock sections
+  document.querySelectorAll(".section").forEach(section=>{
+    const rect=section.getBoundingClientRect();
+    if(rect.top < window.innerHeight*0.8){
+      section.classList.add("unlocked");
+      section.classList.remove("locked");
+    }
+  });
+
+  // Boss warning at 70%
+  document.getElementById("boss-warning").style.display=(scrollPercent>=70)?"block":"none";
+}
+window.addEventListener("scroll", throttle(updateScroll,100));
+updateScroll();
+</script>
+</body>
+</html>
